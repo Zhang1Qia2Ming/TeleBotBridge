@@ -1,0 +1,103 @@
+server:
+  host: 0.0.0.0
+  port: 8000
+
+ros:
+  node_name: telelink_bridge
+  system_state_topic: /M2/systemstate
+  system_cmd_topic: /M2/systemcmd
+  qos_depth: 10
+
+control:
+  task_service: /M2/Telebot_OS/add_task
+  walk_velocity_topic: /M2/walk/vel_ref
+  walk_command_rate_hz: 10.0
+  walk_command_timeout_sec: 0.5
+  task_request_source: 0
+  task_request_mode: 9
+  allowed_policies: [default, default_lock, stand, walk]
+  walk_policies: [walk]
+  policy_aliases:
+    walk_new: walk
+
+motors:
+  - name: left_hip_pitch_joint
+    index: 0
+    defaults:
+      position: 0.0
+      velocity: 0.0
+      effort: 0.0
+      kp: 5.0
+      kd: 0.5
+    limits:
+      velocity: {min: -20.0, max: 20.0}
+      effort: {min: -100.0, max: 100.0}
+      kp: {min: 0.0, max: 100.0}
+      kd: {min: 0.0, max: 20.0}
+  - name: left_hip_roll_joint
+    index: 1
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_hip_yaw_joint
+    index: 2
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_knee_joint
+    index: 3
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_ankle_pitch_joint
+    index: 4
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_ankle_roll_joint
+    index: 5
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_hip_pitch_joint
+    index: 6
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_hip_roll_joint
+    index: 7
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_hip_yaw_joint
+    index: 8
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_knee_joint
+    index: 9
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_ankle_pitch_joint
+    index: 10
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_ankle_roll_joint
+    index: 11
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: waist_yaw_joint
+    index: 12
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_shoulder_pitch_joint
+    index: 13
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_shoulder_roll_joint
+    index: 14
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_elbow_joint
+    index: 15
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: left_wrist_yaw_joint
+    index: 16
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_shoulder_pitch_joint
+    index: 17
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_shoulder_roll_joint
+    index: 18
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_elbow_joint
+    index: 19
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+  - name: right_wrist_yaw_joint
+    index: 20
+    defaults: {position: 0.0, velocity: 0.0, effort: 0.0, kp: 5.0, kd: 0.5}
+
+imus:
+  - name: legimu
+    index: 0
+
+positions: []
+direct: []

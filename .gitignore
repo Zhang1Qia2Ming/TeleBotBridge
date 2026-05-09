@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+*.egg
+
+# Node
+node_modules/
+clients/web/dist/
+clients/app/dist/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/settings.json
+.idea/
+
+# Secrets / local config
+*.local.yaml
+*.local.env
+.env
+
+# Test / coverage
+.pytest_cache/
+htmlcov/
+.coverage
+
+# ROS / data
+*.mcap
+*.bag
+*.db3

@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Telelink Debug Panel</title>
+    <style>
+      :root {
+        --bg: #f4efe6;
+        --panel: rgba(255, 252, 247, 0.88);
+        --panel-strong: rgba(255, 252, 247, 0.96);
+        --ink: #1f252d;
+        --muted: #566270;
+        --line: rgba(31, 37, 45, 0.12);
+        --accent: #0f766e;
+        --accent-strong: #115e59;
+        --warn: #c2410c;
+        --error: #b91c1c;
+        --ok: #166534;
+        --shadow: 0 24px 60px rgba(40, 49, 63, 0.12);
+        --radius: 20px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+        background:
+          radial-gradient(circle at top left, rgba(15, 118, 110, 0.18), transparent 28%),
+          radial-gradient(circle at top right, rgba(194, 65, 12, 0.16), transparent 26%),
+          linear-gradient(180deg, #f6f1e8 0%, #efe6d8 100%);
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(31, 37, 45, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(31, 37, 45, 0.03) 1px, transparent 1px);
+        background-size: 28px 28px;
+        mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.12));
+      }
+
+      .shell {
+        width: min(1380px, calc(100vw - 32px));
+        margin: 24px auto 40px;
+        display: grid;
+        gap: 18px;
+      }
+
+      .hero,
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+        animation: rise 220ms ease-out both;
+      }
+
+      .hero {
+        padding: 24px;
+        display: grid;
+        grid-template-columns: 1.6fr 1fr;
+        gap: 20px;
+      }
+
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(28px, 5vw, 44px);
+        line-height: 0.95;
+        letter-spacing: -0.04em;
+      }
+
+      .hero p {
+        margin: 12px 0 0;
+        max-width: 48rem;
+        color: var(--muted);
+        font-size: 15px;
+      }
+
+      .hero-grid {
+        display: grid;
+        gap: 10px;
+      }
+
+      .hero-chip-row,
+      .chip-row,
+      .action-row,
+      .input-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .hero-chip,
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.55);
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .hero-chip strong,
+      .chip strong {
+        color: var(--ink);
+        font-weight: 700;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1.05fr 1.35fr;
+        gap: 18px;
+      }
+
+      .stack {
+        display: grid;
+        gap: 18px;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+
+      .panel h2 {
+        margin: 0;
+        font-size: 18px;
+        letter-spacing: -0.03em;
+      }
+
+      .panel-note {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+        flex: 1 1 180px;
+      }
+
+      .field span {
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      input {
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 12px;
+        border: 1px solid rgba(31, 37, 45, 0.16);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.82);
+        color: var(--ink);
+        font: inherit;
+      }
+
+      button {
+        min-height: 42px;
+        padding: 10px 14px;
+        border: 1px solid transparent;
+        border-radius: 14px;
+        background: var(--ink);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 120ms ease, opacity 120ms ease, background 120ms ease;
+      }
+
+      button:hover:not(:disabled) {
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+      }
+
+      .ghost {
+        background: rgba(255, 255, 255, 0.6);
+        color: var(--ink);
+        border-color: rgba(31, 37, 45, 0.12);
+      }
+
+      .accent {
+        background: var(--accent);
+      }
+
+      .warn {
+        background: var(--warn);
+      }
+
+      .policy-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .metric-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .metric {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.56);
+      }
+
+      .metric-label {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+
+      .metric-value {
+        margin-top: 8px;
+        font-size: 18px;
+        font-weight: 700;
+        word-break: break-word;
+      }
+
+      .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: #a3a3a3;
+        box-shadow: 0 0 0 6px rgba(163, 163, 163, 0.15);
+      }
+
+      .status-online .status-dot {
+        background: var(--ok);
+        box-shadow: 0 0 0 6px rgba(22, 101, 52, 0.15);
+      }
+
+      .status-connecting .status-dot {
+        background: var(--warn);
+        box-shadow: 0 0 0 6px rgba(194, 65, 12, 0.15);
+      }
+
+      .status-offline .status-dot {
+        background: #6b7280;
+        box-shadow: 0 0 0 6px rgba(107, 114, 128, 0.14);
+      }
+
+      .mono,
+      code,
+      pre,
+      table {
+        font-family: "IBM Plex Mono", "SFMono-Regular", "Consolas", monospace;
+      }
+
+      .imu-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+      }
+
+      .imu-card {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.56);
+      }
+
+      .imu-card h3 {
+        margin: 0 0 8px;
+        font-size: 15px;
+      }
+
+      .imu-card dl {
+        margin: 0;
+        display: grid;
+        gap: 6px;
+      }
+
+      .imu-card dt {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .imu-card dd {
+        margin: 0;
+        font-size: 13px;
+      }
+
+      .table-wrap {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.52);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      th,
+      td {
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(31, 37, 45, 0.08);
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      th {
+        position: sticky;
+        top: 0;
+        background: rgba(246, 241, 232, 0.98);
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-size: 12px;
+      }
+
+      tr:last-child td {
+        border-bottom: none;
+      }
+
+      .placeholder,
+      .log-empty {
+        padding: 18px;
+        border: 1px dashed rgba(31, 37, 45, 0.14);
+        border-radius: 16px;
+        color: var(--muted);
+        background: rgba(255, 255, 255, 0.45);
+      }
+
+      pre {
+        margin: 0;
+        min-height: 260px;
+        max-height: 420px;
+        overflow: auto;
+        padding: 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(31, 37, 45, 0.1);
+        background: #18212a;
+        color: #dfe6ee;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+
+      .footer-note {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @media (max-width: 980px) {
+        .hero,
+        .layout {
+          grid-template-columns: 1fr;
+        }
+
+        .policy-grid,
+        .metric-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <section class="hero">
+        <div>
+          <h1>Telelink<br />Debug Panel</h1>
+          <p>
+            这是一个面向机器人后端联调的最小静态面板。它直接连接当前服务的
+            <code>/ws/robot</code>，用于切换策略、发送 walk 速度，并查看最新
+            <code>SystemState</code> 快照。
+          </p>
+        </div>
+        <div class="hero-grid">
+          <div class="hero-chip-row">
+            <div class="hero-chip" id="connection-chip">
+              <span class="status-dot"></span>
+              <strong id="connection-text">offline</strong>
+            </div>
+            <div class="hero-chip">
+              <span>Current</span>
+              <strong id="hero-current-policy">none</strong>
+            </div>
+            <div class="hero-chip">
+              <span>Pending</span>
+              <strong id="hero-pending-policy">none</strong>
+            </div>
+          </div>
+          <div class="hero-chip-row">
+            <div class="hero-chip">
+              <span>ROS Bridge</span>
+              <strong id="hero-ros-bridge">unknown</strong>
+            </div>
+            <div class="hero-chip">
+              <span>Motors</span>
+              <strong id="hero-motor-count">0</strong>
+            </div>
+            <div class="hero-chip">
+              <span>IMUs</span>
+              <strong id="hero-imu-count">0</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="layout">
+        <div class="stack">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Connection</h2>
+              <span class="panel-note">默认自动拼出当前主机的 WebSocket 地址</span>
+            </div>
+            <div class="input-row">
+              <label class="field">
+                <span>WebSocket URL</span>
+                <input id="ws-url" type="text" />
+              </label>
+              <label class="field">
+                <span>State Rate Hz</span>
+                <input id="rate-hz" type="number" value="5" min="0" step="1" />
+              </label>
+            </div>
+            <div class="action-row" style="margin-top: 12px">
+              <button class="accent" id="connect-btn">Connect</button>
+              <button class="ghost" id="disconnect-btn" disabled>Disconnect</button>
+              <button class="ghost" id="subscribe-btn">Resubscribe</button>
+              <button class="ghost" id="refresh-health-btn">Refresh Health</button>
+            </div>
+            <div class="chip-row status-offline" id="status-row" style="margin-top: 14px">
+              <div class="chip">
+                <span class="status-dot"></span>
+                <strong id="status-text">offline</strong>
+              </div>
+              <div class="chip">
+                <span>Walk Enabled</span>
+                <strong id="walk-enabled-text">false</strong>
+              </div>
+              <div class="chip">
+                <span>Last Stamp</span>
+                <strong id="last-stamp-text">none</strong>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Policy Switch</h2>
+              <span class="panel-note">通过 <code>/M2/Telebot_OS/add_task</code> 切策略</span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric">
+                <div class="metric-label">Current Policy</div>
+                <div class="metric-value mono" id="current-policy-text">none</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Pending Policy</div>
+                <div class="metric-value mono" id="pending-policy-text">none</div>
+              </div>
+            </div>
+            <div class="policy-grid" style="margin-top: 14px">
+              <button data-policy="default">default</button>
+              <button data-policy="default_lock">default_lock</button>
+              <button data-policy="stand">stand</button>
+              <button data-policy="walk">walk</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Walk Velocity</h2>
+              <span class="panel-note">只有 <code>current_policy = walk</code> 时才允许发送</span>
+            </div>
+            <div class="input-row">
+              <label class="field">
+                <span>vx</span>
+                <input id="walk-vx" type="number" value="0.0" step="0.05" />
+              </label>
+              <label class="field">
+                <span>vy</span>
+                <input id="walk-vy" type="number" value="0.0" step="0.05" />
+              </label>
+              <label class="field">
+                <span>vz</span>
+                <input id="walk-vz" type="number" value="0.0" step="0.05" />
+              </label>
+            </div>
+            <div class="action-row" style="margin-top: 12px">
+              <button class="accent" id="send-walk-btn">Send Once</button>
+              <button id="stream-btn">Start Stream</button>
+              <button class="warn" id="send-zero-btn">Send Zero</button>
+            </div>
+            <div class="footer-note" id="walk-hint">
+              连接建立后，可以用这个区域验证后端是否正确向
+              <code>/M2/walk/vel_ref</code> 持续发速度。
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Health Snapshot</h2>
+              <span class="panel-note">来自 <code>/healthz</code></span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric">
+                <div class="metric-label">ROS Bridge Started</div>
+                <div class="metric-value mono" id="health-bridge-text">unknown</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Configured Channels</div>
+                <div class="metric-value mono" id="health-counts-text">0 / 0 / 0 / 0</div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Latest State</h2>
+              <span class="panel-note">状态展示会随着 <code>state_update</code> 刷新</span>
+            </div>
+            <div class="metric-grid">
+              <div class="metric">
+                <div class="metric-label">Availability</div>
+                <div class="metric-value mono" id="state-available-text">false</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Stamp</div>
+                <div class="metric-value mono" id="state-stamp-text">none</div>
+              </div>
+            </div>
+            <div style="margin-top: 14px">
+              <div class="panel-note" style="margin-bottom: 8px">IMU</div>
+              <div class="imu-grid" id="imu-grid">
+                <div class="placeholder">还没有收到 IMU 状态。</div>
+              </div>
+            </div>
+            <div style="margin-top: 14px">
+              <div class="panel-note" style="margin-bottom: 8px">Motors</div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Index</th>
+                      <th>Position</th>
+                      <th>Velocity</th>
+                      <th>Effort</th>
+                      <th>Temp</th>
+                    </tr>
+                  </thead>
+                  <tbody id="motor-table-body">
+                    <tr>
+                      <td colspan="6" class="placeholder">还没有收到 motor state。</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Event Log</h2>
+              <button class="ghost" id="clear-log-btn">Clear</button>
+            </div>
+            <pre id="log-output">[boot] debug panel ready</pre>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const state = {
+        socket: null,
+        requestSeq: 0,
+        walkTimer: null,
+        currentPolicy: null,
+        pendingPolicy: null,
+        lastHealth: null,
+      };
+
+      const $ = (selector) => document.querySelector(selector);
+
+      function nextRequestId(prefix) {
+        state.requestSeq += 1;
+        return prefix + "-" + Date.now() + "-" + state.requestSeq;
+      }
+
+      function defaultWsUrl() {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        return protocol + "//" + window.location.host + "/ws/robot";
+      }
+
+      function formatNumber(value) {
+        const num = Number(value);
+        if (!Number.isFinite(num)) {
+          return "nan";
+        }
+        return num.toFixed(3);
+      }
+
+      function formatStamp(stamp) {
+        if (!stamp || typeof stamp.sec === "undefined") {
+          return "none";
+        }
+        return String(stamp.sec) + "." + String(stamp.nanosec).padStart(9, "0");
+      }
+
+      function logLine(kind, payload) {
+        const target = $("#log-output");
+        const stamp = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+        const line = "[" + stamp + "] [" + kind + "] " + payload;
+        target.textContent = target.textContent + "\n" + line;
+        const lines = target.textContent.split("\n");
+        if (lines.length > 220) {
+          target.textContent = lines.slice(lines.length - 220).join("\n");
+        }
+        target.scrollTop = target.scrollHeight;
+      }
+
+      function setConnectionStatus(kind, text) {
+        const row = $("#status-row");
+        const chip = $("#connection-chip");
+        row.classList.remove("status-online", "status-connecting", "status-offline");
+        chip.classList.remove("status-online", "status-connecting", "status-offline");
+        row.classList.add("status-" + kind);
+        chip.classList.add("status-" + kind);
+        $("#status-text").textContent = text;
+        $("#connection-text").textContent = text;
+        $("#connect-btn").disabled = kind === "online" || kind === "connecting";
+        $("#disconnect-btn").disabled = kind === "offline";
+      }
+
+      function syncWalkControls() {
+        const connected = state.socket && state.socket.readyState === WebSocket.OPEN;
+        const walkActive = state.currentPolicy === "walk";
+        $("#send-walk-btn").disabled = !(connected && walkActive);
+        $("#stream-btn").disabled = !(connected && walkActive);
+        $("#send-zero-btn").disabled = !(connected && walkActive);
+        $("#walk-enabled-text").textContent = String(walkActive);
+        $("#walk-hint").textContent = walkActive
+          ? "walk 已激活，可以发送单次速度，也可以启动 10Hz 持续发送。"
+          : "只有 current_policy = walk 时才允许发送速度。";
+      }
+
+      function updateControlState(control) {
+        const currentPolicy = control && control.current_policy ? control.current_policy : null;
+        const pendingPolicy = control && control.pending_policy ? control.pending_policy : null;
+        state.currentPolicy = currentPolicy;
+        state.pendingPolicy = pendingPolicy;
+        const currentText = currentPolicy || "none";
+        const pendingText = pendingPolicy || "none";
+        $("#current-policy-text").textContent = currentText;
+        $("#pending-policy-text").textContent = pendingText;
+        $("#hero-current-policy").textContent = currentText;
+        $("#hero-pending-policy").textContent = pendingText;
+        $("#walk-enabled-text").textContent = String(Boolean(control && control.walk_enabled));
+        syncWalkControls();
+      }
+
+      function updateHealthView(payload) {
+        state.lastHealth = payload;
+        $("#health-bridge-text").textContent = String(Boolean(payload.ros_bridge_started));
+        const counts = payload.counts || {};
+        $("#health-counts-text").textContent =
+          String(counts.motors || 0) +
+          " / " +
+          String(counts.imus || 0) +
+          " / " +
+          String(counts.positions || 0) +
+          " / " +
+          String(counts.direct || 0);
+        $("#hero-ros-bridge").textContent = String(Boolean(payload.ros_bridge_started));
+        $("#hero-motor-count").textContent = String(counts.motors || 0);
+        $("#hero-imu-count").textContent = String(counts.imus || 0);
+        if (payload.control) {
+          updateControlState(payload.control);
+        }
+      }
+
+      async function refreshHealth() {
+        try {
+          const response = await fetch("/healthz", { cache: "no-store" });
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+          }
+          const payload = await response.json();
+          updateHealthView(payload);
+        } catch (error) {
+          logLine("health", String(error));
+        }
+      }
+
+      function renderImus(imus) {
+        const container = $("#imu-grid");
+        if (!imus || imus.length === 0) {
+          container.innerHTML = '<div class="placeholder">还没有收到 IMU 状态。</div>';
+          return;
+        }
+
+        container.innerHTML = imus
+          .map((imu) => {
+            return (
+              '<div class="imu-card">' +
+              "<h3>" +
+              imu.name +
+              "</h3>" +
+              "<dl>" +
+              "<dt>orientation</dt><dd>" +
+              imu.orientation.map(formatNumber).join(", ") +
+              "</dd>" +
+              "<dt>angular_velocity</dt><dd>" +
+              imu.angular_velocity.map(formatNumber).join(", ") +
+              "</dd>" +
+              "<dt>linear_acceleration</dt><dd>" +
+              imu.linear_acceleration.map(formatNumber).join(", ") +
+              "</dd>" +
+              "<dt>rpy</dt><dd>" +
+              imu.rpy.map(formatNumber).join(", ") +
+              "</dd>" +
+              "</dl>" +
+              "</div>"
+            );
+          })
+          .join("");
+      }
+
+      function renderMotors(motors) {
+        const body = $("#motor-table-body");
+        if (!motors || motors.length === 0) {
+          body.innerHTML = '<tr><td colspan="6" class="placeholder">还没有收到 motor state。</td></tr>';
+          return;
+        }
+
+        body.innerHTML = motors
+          .map((motor) => {
+            return (
+              "<tr>" +
+              "<td>" +
+              motor.name +
+              "</td>" +
+              "<td>" +
+              motor.index +
+              "</td>" +
+              "<td>" +
+              formatNumber(motor.position) +
+              "</td>" +
+              "<td>" +
+              formatNumber(motor.velocity) +
+              "</td>" +
+              "<td>" +
+              formatNumber(motor.effort) +
+              "</td>" +
+              "<td>" +
+              motor.temperature +
+              "</td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+      }
+
+      function renderState(payload) {
+        $("#state-available-text").textContent = String(Boolean(payload.available));
+        $("#state-stamp-text").textContent = formatStamp(payload.stamp);
+        $("#last-stamp-text").textContent = formatStamp(payload.stamp);
+        renderImus(payload.imus || []);
+        renderMotors(payload.motors || []);
+      }
+
+      function sendJson(payload) {
+        if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+          logLine("tx-error", "WebSocket is not connected");
+          return false;
+        }
+        state.socket.send(JSON.stringify(payload));
+        return true;
+      }
+
+      function sendSubscribe() {
+        const rateHz = Number($("#rate-hz").value);
+        const payload = {
+          type: "subscribe_state",
+          rate_hz: Number.isFinite(rateHz) ? Math.max(rateHz, 0) : 0,
+          sections: ["motors", "imus", "positions"],
+          names: {},
+        };
+        if (sendJson(payload)) {
+          logLine("tx", "subscribe_state rate_hz=" + payload.rate_hz);
+        }
+      }
+
+      function handlePolicyClick(policyName) {
+        const payload = {
+          type: "switch_policy",
+          request_id: nextRequestId("policy"),
+          policy_name: policyName,
+        };
+        if (sendJson(payload)) {
+          logLine("tx", JSON.stringify(payload));
+        }
+      }
+
+      function buildWalkPayload() {
+        return {
+          type: "set_walk_velocity",
+          request_id: nextRequestId("walk"),
+          vx: Number($("#walk-vx").value),
+          vy: Number($("#walk-vy").value),
+          vz: Number($("#walk-vz").value),
+        };
+      }
+
+      function sendWalkVelocity() {
+        if (state.currentPolicy !== "walk") {
+          logLine("walk", "ignored because current_policy is not walk");
+          syncWalkControls();
+          return;
+        }
+        const payload = buildWalkPayload();
+        if (sendJson(payload)) {
+          logLine("tx", JSON.stringify(payload));
+        }
+      }
+
+      function sendZero() {
+        $("#walk-vx").value = "0.0";
+        $("#walk-vy").value = "0.0";
+        $("#walk-vz").value = "0.0";
+        sendWalkVelocity();
+      }
+
+      function stopWalkStream(sendZeroAfterStop) {
+        if (state.walkTimer) {
+          window.clearInterval(state.walkTimer);
+          state.walkTimer = null;
+        }
+        $("#stream-btn").textContent = "Start Stream";
+        if (sendZeroAfterStop && state.currentPolicy === "walk") {
+          sendZero();
+        }
+        syncWalkControls();
+      }
+
+      function startWalkStream() {
+        if (state.walkTimer) {
+          stopWalkStream(true);
+          return;
+        }
+        if (state.currentPolicy !== "walk") {
+          logLine("walk", "cannot start stream before walk policy is active");
+          return;
+        }
+        sendWalkVelocity();
+        state.walkTimer = window.setInterval(() => {
+          if (!state.socket || state.socket.readyState !== WebSocket.OPEN) {
+            stopWalkStream(false);
+            return;
+          }
+          if (state.currentPolicy !== "walk") {
+            stopWalkStream(false);
+            return;
+          }
+          sendWalkVelocity();
+        }, 100);
+        $("#stream-btn").textContent = "Stop Stream";
+        syncWalkControls();
+      }
+
+      function handleMessage(event) {
+        let payload = null;
+        try {
+          payload = JSON.parse(event.data);
+        } catch (error) {
+          logLine("rx-error", "invalid JSON from server");
+          return;
+        }
+
+        if (payload.type === "state_snapshot") {
+          renderState(payload);
+          logLine("snapshot", "available=" + payload.available + " stamp=" + formatStamp(payload.stamp));
+          return;
+        }
+
+        if (payload.type === "state_update") {
+          renderState(payload);
+          return;
+        }
+
+        if (payload.type === "policy_ack") {
+          updateControlState({
+            current_policy: payload.current_policy,
+            pending_policy: payload.pending_policy,
+            walk_enabled: payload.current_policy === "walk",
+          });
+          logLine("policy", JSON.stringify(payload));
+          return;
+        }
+
+        if (payload.type === "walk_ack") {
+          if (payload.current_policy) {
+            updateControlState({
+              current_policy: payload.current_policy,
+              pending_policy: state.pendingPolicy,
+              walk_enabled: payload.current_policy === "walk",
+            });
+          }
+          logLine("walk", JSON.stringify(payload));
+          return;
+        }
+
+        if (payload.type === "cmd_ack" || payload.type === "error") {
+          logLine(payload.type, JSON.stringify(payload));
+          return;
+        }
+
+        logLine("rx", JSON.stringify(payload));
+      }
+
+      function connectSocket() {
+        if (state.socket && state.socket.readyState === WebSocket.OPEN) {
+          return;
+        }
+
+        const url = $("#ws-url").value.trim() || defaultWsUrl();
+        setConnectionStatus("connecting", "connecting");
+        const socket = new WebSocket(url);
+        state.socket = socket;
+
+        socket.addEventListener("open", () => {
+          setConnectionStatus("online", "online");
+          syncWalkControls();
+          logLine("ws", "connected to " + url);
+          sendSubscribe();
+        });
+
+        socket.addEventListener("message", handleMessage);
+
+        socket.addEventListener("close", () => {
+          setConnectionStatus("offline", "offline");
+          stopWalkStream(false);
+          state.socket = null;
+          logLine("ws", "disconnected");
+        });
+
+        socket.addEventListener("error", () => {
+          logLine("ws", "socket error");
+        });
+      }
+
+      function disconnectSocket() {
+        if (state.socket) {
+          state.socket.close();
+        }
+      }
+
+      function bindEvents() {
+        $("#connect-btn").addEventListener("click", connectSocket);
+        $("#disconnect-btn").addEventListener("click", disconnectSocket);
+        $("#subscribe-btn").addEventListener("click", sendSubscribe);
+        $("#refresh-health-btn").addEventListener("click", refreshHealth);
+        $("#send-walk-btn").addEventListener("click", sendWalkVelocity);
+        $("#stream-btn").addEventListener("click", startWalkStream);
+        $("#send-zero-btn").addEventListener("click", sendZero);
+        $("#clear-log-btn").addEventListener("click", () => {
+          $("#log-output").textContent = "[log] cleared";
+        });
+
+        document.querySelectorAll("[data-policy]").forEach((button) => {
+          button.addEventListener("click", () => handlePolicyClick(button.dataset.policy));
+        });
+      }
+
+      function init() {
+        $("#ws-url").value = defaultWsUrl();
+        bindEvents();
+        refreshHealth();
+        window.setInterval(refreshHealth, 3000);
+        connectSocket();
+      }
+
+      window.addEventListener("load", init);
+    </script>
+  </body>
+</html>
