@@ -22,6 +22,7 @@ def create_app(
     manage_ros_bridge: bool = True,
     manage_observe_service: bool = True,
     manage_camera_service: bool = True,
+    manage_map_service: bool = True,
     container: AppContainer | None = None,
 ) -> FastAPI:
     app_container = container or build_container(
@@ -39,6 +40,7 @@ def create_app(
             manage_ros_bridge=manage_ros_bridge,
             manage_observe_service=manage_observe_service,
             manage_camera_service=manage_camera_service,
+            manage_map_service=manage_map_service,
         ),
     )
     app_container.attach_legacy_state(app)

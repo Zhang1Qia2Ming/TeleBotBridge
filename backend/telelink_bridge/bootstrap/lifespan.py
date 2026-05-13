@@ -14,6 +14,7 @@ def build_lifespan(
     manage_ros_bridge: bool,
     manage_observe_service: bool,
     manage_camera_service: bool = True,
+    manage_map_service: bool = True,
 ):
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -38,9 +39,13 @@ def build_lifespan(
             container.observe_service.start()
         if manage_camera_service:
             container.camera_service.start()
+        if manage_map_service:
+            container.map_service.start()
         try:
             yield
         finally:
+            if manage_map_service:
+                container.map_service.stop()
             if manage_camera_service:
                 container.camera_service.stop()
             if manage_observe_service:

@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from ..camera import CameraStreamService
+from ..navigation import MapService
 from ..control import (
     CommandAdapter,
     CommandService,
@@ -31,6 +32,7 @@ class AppContainer:
     camera_service: Any
     control_query_service: ControlQueryService
     command_service: CommandService
+    map_service: Any = None
     native_process_manager: NativeProcessManager | None = None
 
     def attach_legacy_state(self, app: FastAPI) -> None:
@@ -42,6 +44,7 @@ class AppContainer:
         app.state.ros_bridge = self.ros_bridge
         app.state.observe_service = self.observe_service
         app.state.camera_service = self.camera_service
+        app.state.map_service = self.map_service
         app.state.control_query_service = self.control_query_service
         app.state.command_service = self.command_service
         app.state.native_process_manager = self.native_process_manager
@@ -55,6 +58,7 @@ def build_container(
     ros_bridge: Any = None,
     observe_service: Any = None,
     camera_service: Any = None,
+    map_service: Any = None,
 ) -> AppContainer:
     app_config = config if config is not None else load_config(config_path, profile=config_profile)
     command_adapter = CommandAdapter(app_config)
@@ -65,6 +69,7 @@ def build_container(
     command_service = CommandService(command_adapter, store, bridge, query_service)
     observe = observe_service or ObserveService(app_config)
     camera = camera_service or CameraStreamService(app_config)
+    map_svc = map_service or MapService(app_config)
 
     native_mgr: NativeProcessManager | None = None
     if app_config.native.enabled:
@@ -78,6 +83,7 @@ def build_container(
         ros_bridge=bridge,
         observe_service=observe,
         camera_service=camera,
+        map_service=map_svc,
         control_query_service=query_service,
         command_service=command_service,
         native_process_manager=native_mgr,

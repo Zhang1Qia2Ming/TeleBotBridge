@@ -84,12 +84,21 @@ class ObserveSettings:
 
 @dataclass
 class CameraSettings:
-    color_topic: str = "/camera/image_color"
-    fisheye0_topic: str = "/camera/fisheye0/image_raw"
-    fisheye1_topic: str = "/camera/fisheye1/image_raw"
+    color_topic: str = "/camera_front/image/raw"
+    fisheye0_topic: str = "/t265_front/image0/raw"
+    fisheye1_topic: str = "/t265_front/image1/raw"
     jpeg_quality: int = 75
     max_fps: float = 20.0
     node_name: str = "telelink_camera"
+
+
+@dataclass
+class MapSettings:
+    map_topic: str = "/map"
+    map_updates_topic: str = "/map_updates"
+    enabled: bool = True
+    max_fps: float = 5.0
+    node_name: str = "telelink_map"
 
 
 @dataclass
@@ -140,6 +149,7 @@ class AppConfig:
     control: ControlSettings = field(default_factory=ControlSettings)
     observe: ObserveSettings = field(default_factory=ObserveSettings)
     camera: CameraSettings = field(default_factory=CameraSettings)
+    map: MapSettings = field(default_factory=MapSettings)
     native: NativeSettings = field(default_factory=NativeSettings)
     motors: list[MotorMapping] = field(default_factory=list)
     imus: list[ImuMapping] = field(default_factory=list)

@@ -4,6 +4,7 @@ export function useNavigationSocket(url) {
   const [status, setStatus] = useState('connecting');
   const [robotPose, setRobotPose] = useState(null);
   const [mapImageUrl, setMapImageUrl] = useState(null);
+  const [mapInfo, setMapInfo] = useState(null);
   const wsRef = useRef(null);
   const reconnectTimerRef = useRef(null);
 
@@ -21,11 +22,21 @@ export function useNavigationSocket(url) {
       ws.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          // Stub: future message types to handle:
-          // { type: 'robot_pose', x, y, yaw }
-          // { type: 'map_image', data: base64 }
           if (data.type === 'robot_pose') {
             setRobotPose({ x: data.x, y: data.y, yaw: data.yaw });
+          } else if (data.type === 'map_image') {
+            const newUrl = `data:image/png;base64,${data.data}`;
+            setMapImageUrl(prev => {
+              if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+              return newUrl;
+            });
+          } else if (data.type === 'map_info') {
+            setMapInfo({
+              resolution: data.resolution,
+              width: data.width,
+              height: data.height,
+              origin: data.origin,
+            });
           }
         } catch {
           // binary map tiles — handled when map protocol is defined
@@ -59,8 +70,12 @@ export function useNavigationSocket(url) {
       if (wsRef.current) {
         wsRef.current.close();
       }
+      setMapImageUrl(prev => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return null;
+      });
     };
   }, [url]);
 
-  return { status, robotPose, mapImageUrl };
+  return { status, robotPose, mapImageUrl, mapInfo };
 }
