@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from typing import Any
 
 from fastapi import APIRouter, WebSocket
 from starlette.websockets import WebSocketDisconnect
@@ -42,30 +43,107 @@ async def _send_map_if_changed(websocket: WebSocket, map_service: Any, last_vers
     return current_version if png_base64 else last_version
 
 
+async def _send_robot_pose(websocket: WebSocket, tf_service: Any) -> None:
+    """Send latest robot pose if available."""
+    pose = tf_service.get_robot_pose()
+    if pose is None:
+        return
+    await websocket.send_text(
+        json.dumps({
+            "type": "robot_pose",
+            **pose,
+        })
+    )
+
+
+async def _sender_loop(websocket: WebSocket, container: Any) -> None:
+    map_service = getattr(container, "map_service", None)
+    tf_service = getattr(container, "tf_service", None)
+    last_map_version = -1
+
+    # Send cached map immediately on connect
+    if map_service is not None:
+        last_map_version = await _send_map_if_changed(websocket, map_service, last_map_version)
+
+    # Send current pose immediately on connect
+    if tf_service is not None:
+        await _send_robot_pose(websocket, tf_service)
+
+    while True:
+        sleep_interval = 1.0
+        if map_service is not None:
+            sleep_interval = 1.0 / max(container.config.map.max_fps, 0.1)
+        await asyncio.sleep(sleep_interval)
+
+        if map_service is not None:
+            last_map_version = await _send_map_if_changed(websocket, map_service, last_map_version)
+
+        if tf_service is not None:
+            await _send_robot_pose(websocket, tf_service)
+
+
+async def _receiver_loop(websocket: WebSocket, container: Any) -> None:
+    while True:
+        raw = await websocket.receive_text()
+        try:
+            message = json.loads(raw)
+        except json.JSONDecodeError:
+            LOGGER.warning("Navigation WS received invalid JSON: %s", raw)
+            continue
+
+        if not isinstance(message, dict):
+            LOGGER.warning("Navigation WS received non-object payload")
+            continue
+
+        msg_type = message.get("type")
+        if msg_type == "set_initial_pose":
+            nav_cmd = getattr(container, "nav_command_service", None)
+            if nav_cmd is not None:
+                try:
+                    x = float(message.get("x", 0.0))
+                    y = float(message.get("y", 0.0))
+                    yaw = float(message.get("yaw", 0.0))
+                    nav_cmd.publish_initial_pose(x, y, yaw)
+                except Exception:
+                    LOGGER.exception("Failed to handle set_initial_pose")
+            else:
+                LOGGER.warning("nav_command_service not available")
+            continue
+
+        LOGGER.debug("Navigation WS received unknown message type: %s", msg_type)
+
+
+async def _wait_cancel(task: asyncio.Task[Any]) -> None:
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+
 @router.websocket("/ws/navigation")
 async def navigation_ws(websocket: WebSocket) -> None:
     container = get_container(websocket.app)
     await websocket.accept()
 
-    map_service = getattr(container, "map_service", None)
-    last_version = -1
+    sender_task = asyncio.create_task(_sender_loop(websocket, container))
+    receiver_task = asyncio.create_task(_receiver_loop(websocket, container))
 
     try:
-        # Send cached map immediately on connect so the client doesn't wait
-        if map_service is not None:
-            last_version = await _send_map_if_changed(websocket, map_service, last_version)
-
-        while True:
-            sleep_interval = 1.0
-            if map_service is not None:
-                sleep_interval = 1.0 / max(container.config.map.max_fps, 0.1)
-            await asyncio.sleep(sleep_interval)
-
-            if map_service is None:
-                continue
-
-            last_version = await _send_map_if_changed(websocket, map_service, last_version)
+        done, pending = await asyncio.wait(
+            [sender_task, receiver_task],
+            return_when=asyncio.FIRST_COMPLETED,
+        )
+        for task in pending:
+            task.cancel()
+        for task in done:
+            if task.exception() is not None:
+                raise task.exception()
     except WebSocketDisconnect:
         pass
     except Exception:
         LOGGER.exception("Navigation websocket error")
+    finally:
+        sender_task.cancel()
+        receiver_task.cancel()
+        await _wait_cancel(sender_task)
+        await _wait_cancel(receiver_task)

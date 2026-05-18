@@ -8,6 +8,13 @@ ros:
   system_cmd_topic: /M2/systemcmd
   qos_depth: 10
 
+map:
+  map_topic: /map
+  map_updates_topic: /map_updates
+  initial_pose_topic: /initialpose
+  map_frame: map
+  robot_frame: base_link
+
 control:
   task_service: /M2/Telebot_OS/add_task
   walk_velocity_topic: /M2/walk/vel_ref

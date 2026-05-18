@@ -1,13 +1,11 @@
-import { useRobotSocket } from '../../hooks/useRobotSocket';
 import { useNavigationSocket } from '../../hooks/useNavigationSocket';
 import { getWsUrl } from '../../backendUrls';
 import { VideoPanel } from './VideoPanel';
 import { NavigationPanel } from './NavigationPanel';
 import { JoystickPanel } from './JoystickPanel';
 
-export function NavigationModule() {
-  const { robotPose, mapImageUrl, mapInfo } = useNavigationSocket(getWsUrl('/ws/navigation'));
-  const { status: robotStatus, sendCommand } = useRobotSocket(getWsUrl('/ws/robot'));
+export function NavigationModule({ sendCommand, robotStatus }) {
+  const { robotPose, mapImageUrl, mapInfo, send } = useNavigationSocket(getWsUrl('/ws/navigation'));
 
   return (
     <div className="navigation-module">
@@ -15,7 +13,7 @@ export function NavigationModule() {
         <VideoPanel />
       </div>
       <div className="navigation-map-section">
-        <NavigationPanel mapImageUrl={mapImageUrl} robotPose={robotPose} mapInfo={mapInfo} />
+        <NavigationPanel mapImageUrl={mapImageUrl} robotPose={robotPose} mapInfo={mapInfo} send={send} />
         <JoystickPanel sendCommand={sendCommand} disabled={robotStatus !== 'connected'} />
       </div>
     </div>

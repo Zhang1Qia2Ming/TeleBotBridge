@@ -1,17 +1,18 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 
 const ROBOT_COLOR = '#00d4ff';
+const PREVIEW_COLOR = '#f59e0b';
 const ROBOT_RADIUS = 8;
 const ARROW_LENGTH = 16;
 
-function drawRobot(ctx, x, y, yaw) {
+function drawRobot(ctx, x, y, yaw, color = ROBOT_COLOR) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(yaw);
 
   ctx.beginPath();
   ctx.arc(0, 0, ROBOT_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = ROBOT_COLOR;
+  ctx.fillStyle = color;
   ctx.fill();
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
@@ -40,10 +41,22 @@ function worldToCanvasY(wy, mapInfo, canvasHeight) {
   return canvasHeight - py * (canvasHeight / mapInfo.height);
 }
 
-export function NavigationPanel({ mapImageUrl, robotPose, mapInfo }) {
+function canvasToWorldX(cx, mapInfo, canvasWidth) {
+  const px = cx / (canvasWidth / mapInfo.width);
+  return px * mapInfo.resolution + mapInfo.origin.x;
+}
+
+function canvasToWorldY(cy, mapInfo, canvasHeight) {
+  const py = (canvasHeight - cy) / (canvasHeight / mapInfo.height);
+  return py * mapInfo.resolution + mapInfo.origin.y;
+}
+
+export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
   const canvasRef = useRef(null);
   const mapImageRef = useRef(null);
   const drawRef = useRef(() => {});
+  const [activeTool, setActiveTool] = useState(null);
+  const dragRef = useRef(null);
 
   // Keep drawRef always pointing to the latest draw function
   useEffect(() => {
@@ -64,6 +77,17 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo }) {
         const px = worldToCanvasX(robotPose.x, mapInfo, canvas.width);
         const py = worldToCanvasY(robotPose.y, mapInfo, canvas.height);
         drawRobot(ctx, px, py, robotPose.yaw ?? 0);
+      }
+
+      // Draw preview arrow for initial pose placement
+      if (dragRef.current && mapInfo) {
+        const { start, current } = dragRef.current;
+        const worldStartX = canvasToWorldX(start.x, mapInfo, canvasRef.current.width);
+        const worldStartY = canvasToWorldY(start.y, mapInfo, canvasRef.current.height);
+        const worldEndX = canvasToWorldX(current.x, mapInfo, canvasRef.current.width);
+        const worldEndY = canvasToWorldY(current.y, mapInfo, canvasRef.current.height);
+        const yaw = Math.atan2(worldEndY - worldStartY, worldEndX - worldStartX);
+        drawRobot(ctx, start.x, start.y, yaw, PREVIEW_COLOR);
       }
     };
 
@@ -106,11 +130,95 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo }) {
     return () => observer.disconnect();
   }, []);
 
+  // Cancel tool on Escape key
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && activeTool) {
+        dragRef.current = null;
+        setActiveTool(null);
+        drawRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTool]);
+
+  const handlePointerDown = (e) => {
+    if (activeTool !== 'initial_pose') return;
+    if (e.button !== 0) return;
+    const canvas = canvasRef.current;
+    if (!canvas || !mapInfo) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    dragRef.current = { start: { x, y }, current: { x, y } };
+    canvas.setPointerCapture(e.pointerId);
+    drawRef.current();
+  };
+
+  const handlePointerMove = (e) => {
+    if (activeTool !== 'initial_pose' || !dragRef.current) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    dragRef.current.current = { x, y };
+    drawRef.current();
+  };
+
+  const handlePointerUp = (e) => {
+    if (activeTool !== 'initial_pose' || !dragRef.current) return;
+    const canvas = canvasRef.current;
+    if (canvas) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if not captured
+      }
+    }
+    const { start } = dragRef.current;
+    const rect = canvas.getBoundingClientRect();
+    const endX = e.clientX - rect.left;
+    const endY = e.clientY - rect.top;
+
+    const worldX = canvasToWorldX(start.x, mapInfo, canvas.width);
+    const worldY = canvasToWorldY(start.y, mapInfo, canvas.height);
+    const worldEndX = canvasToWorldX(endX, mapInfo, canvas.width);
+    const worldEndY = canvasToWorldY(endY, mapInfo, canvas.height);
+    const yaw = Math.atan2(worldEndY - worldY, worldEndX - worldX);
+
+    if (send) {
+      send({ type: 'set_initial_pose', x: worldX, y: worldY, yaw });
+    }
+
+    dragRef.current = null;
+    setActiveTool(null);
+    drawRef.current();
+  };
+
   return (
     <div className="navigation-panel">
-      <div className="navigation-panel-header">导航地图</div>
-      <div className="navigation-canvas-wrap">
-        <canvas ref={canvasRef} className="navigation-canvas" />
+      <div className="navigation-panel-header">
+        <span>导航地图</span>
+        <div className="navigation-toolbar">
+          <button
+            className={`navigation-tool-btn ${activeTool === 'initial_pose' ? 'active' : ''}`}
+            onClick={() => setActiveTool(prev => (prev === 'initial_pose' ? null : 'initial_pose'))}
+            title="设定初始位姿 (2D Pose Estimate)"
+          >
+            设定初始位姿
+          </button>
+        </div>
+      </div>
+      <div className={`navigation-canvas-wrap ${activeTool === 'initial_pose' ? 'setting-initial-pose' : ''}`}>
+        <canvas
+          ref={canvasRef}
+          className="navigation-canvas"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        />
         {!mapImageUrl && (
           <div className="navigation-overlay">
             <span>等待地图数据...</span>

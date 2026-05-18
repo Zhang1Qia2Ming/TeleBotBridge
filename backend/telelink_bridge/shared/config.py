@@ -12,6 +12,7 @@ from .types import (
     AppConfig,
     ControlSettings,
     ImuMapping,
+    MapSettings,
     MotorMapping,
     NativeSettings,
     ObserveSettings,
@@ -52,6 +53,7 @@ def load_config(path: str | Path | None = None, profile: str | None = None) -> A
         positions=_parse_scalars(merged.get("positions", []), section="positions"),
         direct=_parse_scalars(merged.get("direct", []), section="direct"),
         native=_parse_native(merged.get("native", {})),
+        map=_parse_map(merged.get("map", {})),
     )
     _validate_unique_names(config)
     _validate_unique_indexes(config)
@@ -256,6 +258,21 @@ def _require_name(item: dict[str, Any]) -> str:
     if "index" not in item:
         raise ConfigError(f"Each mapping entry requires an index: {item}")
     return name
+
+
+def _parse_map(raw: dict[str, Any]) -> MapSettings:
+    raw = _require_object(raw, section="map")
+    return MapSettings(
+        map_topic=str(raw.get("map_topic", "/map")),
+        map_updates_topic=str(raw.get("map_updates_topic", "/map_updates")),
+        initial_pose_topic=str(raw.get("initial_pose_topic", "/initialpose")),
+        enabled=bool(raw.get("enabled", True)),
+        max_fps=float(raw.get("max_fps", 5.0)),
+        node_name=str(raw.get("node_name", "telelink_map")),
+        tf_node_name=str(raw.get("tf_node_name", "telelink_tf")),
+        map_frame=str(raw.get("map_frame", "map")),
+        robot_frame=str(raw.get("robot_frame", "base_link")),
+    )
 
 
 def _parse_native(raw: dict[str, Any]) -> NativeSettings:

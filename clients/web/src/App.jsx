@@ -666,7 +666,7 @@ function App() {
 
       <main className={activeWorkspace === 'control' ? 'content' : activeWorkspace === 'navigation' ? 'navigation-shell' : 'observe-shell'}>
         {activeWorkspace === 'navigation' ? (
-          <NavigationModule />
+          <NavigationModule sendCommand={sendCommand} robotStatus={status} />
         ) : activeWorkspace === 'control' ? (
           <>
         <div className="stream-section">

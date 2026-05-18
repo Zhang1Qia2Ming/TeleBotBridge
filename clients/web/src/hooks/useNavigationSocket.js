@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 
 export function useNavigationSocket(url) {
   const [status, setStatus] = useState('connecting');
@@ -7,6 +7,15 @@ export function useNavigationSocket(url) {
   const [mapInfo, setMapInfo] = useState(null);
   const wsRef = useRef(null);
   const reconnectTimerRef = useRef(null);
+
+  const send = useCallback((data) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(typeof data === 'string' ? data : JSON.stringify(data));
+      return true;
+    }
+    return false;
+  }, []);
 
   useEffect(() => {
     let disposed = false;
@@ -77,5 +86,5 @@ export function useNavigationSocket(url) {
     };
   }, [url]);
 
-  return { status, robotPose, mapImageUrl, mapInfo };
+  return { status, robotPose, mapImageUrl, mapInfo, send };
 }

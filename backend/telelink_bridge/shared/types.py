@@ -86,7 +86,7 @@ class ObserveSettings:
 class CameraSettings:
     color_topic: str = "/camera_front/image/raw"
     fisheye0_topic: str = "/t265_front/image0/raw"
-    fisheye1_topic: str = "/t265_front/image1/raw"
+    fisheye1_topic: str = "/t265_front/image1/raw1"
     jpeg_quality: int = 75
     max_fps: float = 20.0
     node_name: str = "telelink_camera"
@@ -96,9 +96,13 @@ class CameraSettings:
 class MapSettings:
     map_topic: str = "/map"
     map_updates_topic: str = "/map_updates"
+    initial_pose_topic: str = "/initialpose"
     enabled: bool = True
     max_fps: float = 5.0
     node_name: str = "telelink_map"
+    tf_node_name: str = "telelink_tf"
+    map_frame: str = "map"
+    robot_frame: str = "base_link"
 
 
 @dataclass

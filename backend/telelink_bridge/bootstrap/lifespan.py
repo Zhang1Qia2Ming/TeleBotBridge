@@ -15,6 +15,8 @@ def build_lifespan(
     manage_observe_service: bool,
     manage_camera_service: bool = True,
     manage_map_service: bool = True,
+    manage_tf_service: bool = True,
+    manage_nav_command_service: bool = True,
 ):
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -41,9 +43,17 @@ def build_lifespan(
             container.camera_service.start()
         if manage_map_service:
             container.map_service.start()
+        if manage_tf_service:
+            container.tf_service.start()
+        if manage_nav_command_service:
+            container.nav_command_service.start()
         try:
             yield
         finally:
+            if manage_nav_command_service:
+                container.nav_command_service.stop()
+            if manage_tf_service:
+                container.tf_service.stop()
             if manage_map_service:
                 container.map_service.stop()
             if manage_camera_service:
