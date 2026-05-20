@@ -17,6 +17,7 @@ def build_lifespan(
     manage_map_service: bool = True,
     manage_tf_service: bool = True,
     manage_nav_command_service: bool = True,
+    manage_path_service: bool = True,
 ):
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -47,9 +48,13 @@ def build_lifespan(
             container.tf_service.start()
         if manage_nav_command_service:
             container.nav_command_service.start()
+        if manage_path_service:
+            container.path_service.start()
         try:
             yield
         finally:
+            if manage_path_service:
+                container.path_service.stop()
             if manage_nav_command_service:
                 container.nav_command_service.stop()
             if manage_tf_service:

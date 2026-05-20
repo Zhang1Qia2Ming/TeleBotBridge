@@ -97,6 +97,8 @@ class MapSettings:
     map_topic: str = "/map"
     map_updates_topic: str = "/map_updates"
     initial_pose_topic: str = "/initialpose"
+    navigate_to_pose_action: str = "/navigate_to_pose"
+    plan_topic: str = "/plan"
     enabled: bool = True
     max_fps: float = 5.0
     node_name: str = "telelink_map"

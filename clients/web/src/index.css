@@ -951,6 +951,10 @@ button.observe-tree-row {
   cursor: crosshair;
 }
 
+.navigation-canvas-wrap.setting-goal-pose {
+  cursor: crosshair;
+}
+
 .navigation-canvas-wrap {
   position: relative;
   width: 100%;

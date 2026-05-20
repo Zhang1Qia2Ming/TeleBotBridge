@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from ..camera import CameraStreamService
-from ..navigation import MapService, NavigationCommandService, TFService
+from ..navigation import MapService, NavigationCommandService, NavigationPathService, TFService
 from ..control import (
     CommandAdapter,
     CommandService,
@@ -35,6 +35,7 @@ class AppContainer:
     map_service: Any = None
     tf_service: Any = None
     nav_command_service: Any = None
+    path_service: Any = None
     native_process_manager: NativeProcessManager | None = None
 
     def attach_legacy_state(self, app: FastAPI) -> None:
@@ -49,6 +50,7 @@ class AppContainer:
         app.state.map_service = self.map_service
         app.state.tf_service = self.tf_service
         app.state.nav_command_service = self.nav_command_service
+        app.state.path_service = self.path_service
         app.state.control_query_service = self.control_query_service
         app.state.command_service = self.command_service
         app.state.native_process_manager = self.native_process_manager
@@ -65,6 +67,7 @@ def build_container(
     map_service: Any = None,
     tf_service: Any = None,
     nav_command_service: Any = None,
+    path_service: Any = None,
 ) -> AppContainer:
     app_config = config if config is not None else load_config(config_path, profile=config_profile)
     command_adapter = CommandAdapter(app_config)
@@ -78,6 +81,7 @@ def build_container(
     map_svc = map_service or MapService(app_config)
     tf_svc = tf_service or TFService(app_config)
     nav_cmd_svc = nav_command_service or NavigationCommandService(app_config)
+    path_svc = path_service or NavigationPathService(app_config)
 
     native_mgr: NativeProcessManager | None = None
     if app_config.native.enabled:
@@ -94,6 +98,7 @@ def build_container(
         map_service=map_svc,
         tf_service=tf_svc,
         nav_command_service=nav_cmd_svc,
+        path_service=path_svc,
         control_query_service=query_service,
         command_service=command_service,
         native_process_manager=native_mgr,
@@ -120,6 +125,8 @@ def get_container(app: FastAPI) -> AppContainer:
         container.observe_service = state.observe_service
     if getattr(state, "nav_command_service", container.nav_command_service) is not container.nav_command_service:
         container.nav_command_service = state.nav_command_service
+    if getattr(state, "path_service", container.path_service) is not container.path_service:
+        container.path_service = state.path_service
     if getattr(state, "native_process_manager", container.native_process_manager) is not container.native_process_manager:
         container.native_process_manager = state.native_process_manager
 

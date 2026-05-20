@@ -56,10 +56,34 @@ async def _send_robot_pose(websocket: WebSocket, tf_service: Any) -> None:
     )
 
 
+async def _send_path_if_changed(websocket: WebSocket, path_service: Any, last_version: int) -> int:
+    """Send cached path if version changed. Returns new last_version."""
+    path_data = path_service.get_path()
+    if path_data is None:
+        return last_version
+    current_version = path_data["version"]
+    if current_version == last_version:
+        return last_version
+    LOGGER.info(
+        "Sending nav_path to websocket: %d points, version=%d",
+        len(path_data["points"]),
+        current_version,
+    )
+    await websocket.send_text(
+        json.dumps({
+            "type": "nav_path",
+            "points": path_data["points"],
+        })
+    )
+    return current_version
+
+
 async def _sender_loop(websocket: WebSocket, container: Any) -> None:
     map_service = getattr(container, "map_service", None)
     tf_service = getattr(container, "tf_service", None)
+    path_service = getattr(container, "path_service", None)
     last_map_version = -1
+    last_path_version = -1
 
     # Send cached map immediately on connect
     if map_service is not None:
@@ -68,6 +92,10 @@ async def _sender_loop(websocket: WebSocket, container: Any) -> None:
     # Send current pose immediately on connect
     if tf_service is not None:
         await _send_robot_pose(websocket, tf_service)
+
+    # Send cached path immediately on connect
+    if path_service is not None:
+        last_path_version = await _send_path_if_changed(websocket, path_service, last_path_version)
 
     while True:
         sleep_interval = 1.0
@@ -80,6 +108,9 @@ async def _sender_loop(websocket: WebSocket, container: Any) -> None:
 
         if tf_service is not None:
             await _send_robot_pose(websocket, tf_service)
+
+        if path_service is not None:
+            last_path_version = await _send_path_if_changed(websocket, path_service, last_path_version)
 
 
 async def _receiver_loop(websocket: WebSocket, container: Any) -> None:
@@ -106,6 +137,20 @@ async def _receiver_loop(websocket: WebSocket, container: Any) -> None:
                     nav_cmd.publish_initial_pose(x, y, yaw)
                 except Exception:
                     LOGGER.exception("Failed to handle set_initial_pose")
+            else:
+                LOGGER.warning("nav_command_service not available")
+            continue
+
+        if msg_type == "set_goal_pose":
+            nav_cmd = getattr(container, "nav_command_service", None)
+            if nav_cmd is not None:
+                try:
+                    x = float(message.get("x", 0.0))
+                    y = float(message.get("y", 0.0))
+                    yaw = float(message.get("yaw", 0.0))
+                    nav_cmd.send_navigate_to_pose(x, y, yaw)
+                except Exception:
+                    LOGGER.exception("Failed to handle set_goal_pose")
             else:
                 LOGGER.warning("nav_command_service not available")
             continue

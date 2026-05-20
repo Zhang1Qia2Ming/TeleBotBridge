@@ -5,7 +5,7 @@ import { NavigationPanel } from './NavigationPanel';
 import { JoystickPanel } from './JoystickPanel';
 
 export function NavigationModule({ sendCommand, robotStatus }) {
-  const { robotPose, mapImageUrl, mapInfo, send } = useNavigationSocket(getWsUrl('/ws/navigation'));
+  const { robotPose, mapImageUrl, mapInfo, navPath, send } = useNavigationSocket(getWsUrl('/ws/navigation'));
 
   return (
     <div className="navigation-module">
@@ -13,7 +13,7 @@ export function NavigationModule({ sendCommand, robotStatus }) {
         <VideoPanel />
       </div>
       <div className="navigation-map-section">
-        <NavigationPanel mapImageUrl={mapImageUrl} robotPose={robotPose} mapInfo={mapInfo} send={send} />
+        <NavigationPanel mapImageUrl={mapImageUrl} robotPose={robotPose} mapInfo={mapInfo} navPath={navPath} send={send} />
         <JoystickPanel sendCommand={sendCommand} disabled={robotStatus !== 'connected'} />
       </div>
     </div>

@@ -2,6 +2,8 @@ import { useRef, useEffect, useState } from 'react';
 
 const ROBOT_COLOR = '#00d4ff';
 const PREVIEW_COLOR = '#f59e0b';
+const GOAL_COLOR = '#ef4444';
+const PATH_COLOR = '#22c55e';
 const ROBOT_RADIUS = 8;
 const ARROW_LENGTH = 16;
 
@@ -51,7 +53,7 @@ function canvasToWorldY(cy, mapInfo, canvasHeight) {
   return py * mapInfo.resolution + mapInfo.origin.y;
 }
 
-export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
+export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, navPath, send }) {
   const canvasRef = useRef(null);
   const mapImageRef = useRef(null);
   const drawRef = useRef(() => {});
@@ -79,7 +81,25 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
         drawRobot(ctx, px, py, robotPose.yaw ?? 0);
       }
 
-      // Draw preview arrow for initial pose placement
+      // Draw navigation path
+      if (navPath && navPath.length > 1 && mapInfo) {
+        ctx.beginPath();
+        for (let i = 0; i < navPath.length; i++) {
+          const pt = navPath[i];
+          const px = worldToCanvasX(pt.x, mapInfo, canvas.width);
+          const py = worldToCanvasY(pt.y, mapInfo, canvas.height);
+          if (i === 0) {
+            ctx.moveTo(px, py);
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        ctx.strokeStyle = PATH_COLOR;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Draw preview arrow for active tool placement
       if (dragRef.current && mapInfo) {
         const { start, current } = dragRef.current;
         const worldStartX = canvasToWorldX(start.x, mapInfo, canvasRef.current.width);
@@ -87,13 +107,14 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
         const worldEndX = canvasToWorldX(current.x, mapInfo, canvasRef.current.width);
         const worldEndY = canvasToWorldY(current.y, mapInfo, canvasRef.current.height);
         const yaw = Math.atan2(worldEndY - worldStartY, worldEndX - worldStartX);
-        drawRobot(ctx, start.x, start.y, yaw, PREVIEW_COLOR);
+        const color = dragRef.current.tool === 'goal_pose' ? GOAL_COLOR : PREVIEW_COLOR;
+        drawRobot(ctx, start.x, start.y, yaw, color);
       }
     };
 
     drawRef.current = draw;
     draw();
-  }, [robotPose, mapImageUrl, mapInfo]);
+  }, [robotPose, mapImageUrl, mapInfo, navPath]);
 
   // Load map image whenever mapImageUrl changes
   useEffect(() => {
@@ -144,20 +165,20 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
   }, [activeTool]);
 
   const handlePointerDown = (e) => {
-    if (activeTool !== 'initial_pose') return;
+    if (activeTool !== 'initial_pose' && activeTool !== 'goal_pose') return;
     if (e.button !== 0) return;
     const canvas = canvasRef.current;
     if (!canvas || !mapInfo) return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    dragRef.current = { start: { x, y }, current: { x, y } };
+    dragRef.current = { tool: activeTool, start: { x, y }, current: { x, y } };
     canvas.setPointerCapture(e.pointerId);
     drawRef.current();
   };
 
   const handlePointerMove = (e) => {
-    if (activeTool !== 'initial_pose' || !dragRef.current) return;
+    if (!dragRef.current) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
@@ -168,7 +189,7 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
   };
 
   const handlePointerUp = (e) => {
-    if (activeTool !== 'initial_pose' || !dragRef.current) return;
+    if (!dragRef.current) return;
     const canvas = canvasRef.current;
     if (canvas) {
       try {
@@ -177,7 +198,7 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
         // ignore if not captured
       }
     }
-    const { start } = dragRef.current;
+    const { start, tool } = dragRef.current;
     const rect = canvas.getBoundingClientRect();
     const endX = e.clientX - rect.left;
     const endY = e.clientY - rect.top;
@@ -189,13 +210,21 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
     const yaw = Math.atan2(worldEndY - worldY, worldEndX - worldX);
 
     if (send) {
-      send({ type: 'set_initial_pose', x: worldX, y: worldY, yaw });
+      if (tool === 'initial_pose') {
+        send({ type: 'set_initial_pose', x: worldX, y: worldY, yaw });
+      } else if (tool === 'goal_pose') {
+        send({ type: 'set_goal_pose', x: worldX, y: worldY, yaw });
+      }
     }
 
     dragRef.current = null;
     setActiveTool(null);
     drawRef.current();
   };
+
+  const canvasWrapClass = `navigation-canvas-wrap ${
+    activeTool === 'initial_pose' ? 'setting-initial-pose' : ''
+  } ${activeTool === 'goal_pose' ? 'setting-goal-pose' : ''}`;
 
   return (
     <div className="navigation-panel">
@@ -209,9 +238,16 @@ export function NavigationPanel({ mapImageUrl, robotPose, mapInfo, send }) {
           >
             设定初始位姿
           </button>
+          <button
+            className={`navigation-tool-btn ${activeTool === 'goal_pose' ? 'active' : ''}`}
+            onClick={() => setActiveTool(prev => (prev === 'goal_pose' ? null : 'goal_pose'))}
+            title="设定目标点 (Nav2 Goal)"
+          >
+            设定目标点
+          </button>
         </div>
       </div>
-      <div className={`navigation-canvas-wrap ${activeTool === 'initial_pose' ? 'setting-initial-pose' : ''}`}>
+      <div className={canvasWrapClass}>
         <canvas
           ref={canvasRef}
           className="navigation-canvas"

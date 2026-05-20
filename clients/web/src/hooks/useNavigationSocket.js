@@ -5,6 +5,7 @@ export function useNavigationSocket(url) {
   const [robotPose, setRobotPose] = useState(null);
   const [mapImageUrl, setMapImageUrl] = useState(null);
   const [mapInfo, setMapInfo] = useState(null);
+  const [navPath, setNavPath] = useState(null);
   const wsRef = useRef(null);
   const reconnectTimerRef = useRef(null);
 
@@ -46,6 +47,8 @@ export function useNavigationSocket(url) {
               height: data.height,
               origin: data.origin,
             });
+          } else if (data.type === 'nav_path') {
+            setNavPath(data.points);
           }
         } catch {
           // binary map tiles — handled when map protocol is defined

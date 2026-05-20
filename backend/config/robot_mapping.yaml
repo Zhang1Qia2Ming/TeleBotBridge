@@ -12,6 +12,8 @@ map:
   map_topic: /map
   map_updates_topic: /map_updates
   initial_pose_topic: /initialpose
+  navigate_to_pose_action: /navigate_to_pose
+  plan_topic: /plan
   map_frame: map
   robot_frame: base_link
 
