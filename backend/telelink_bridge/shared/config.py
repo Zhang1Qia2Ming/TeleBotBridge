@@ -16,6 +16,7 @@ from .types import (
     MotorMapping,
     NativeSettings,
     ObserveSettings,
+    RobotLauncherSettings,
     RosSettings,
     ScalarChannelMapping,
     ServerSettings,
@@ -54,6 +55,7 @@ def load_config(path: str | Path | None = None, profile: str | None = None) -> A
         direct=_parse_scalars(merged.get("direct", []), section="direct"),
         native=_parse_native(merged.get("native", {})),
         map=_parse_map(merged.get("map", {})),
+        robot_launcher=_parse_robot_launcher(merged.get("robot_launcher", {})),
     )
     _validate_unique_names(config)
     _validate_unique_indexes(config)
@@ -290,6 +292,24 @@ def _parse_native(raw: dict[str, Any]) -> NativeSettings:
         max_restart_count=int(raw.get("max_restart_count", 3)),
         control_enabled=bool(raw.get("control_enabled", False)),
         observe_enabled=bool(raw.get("observe_enabled", False)),
+    )
+
+
+def _parse_robot_launcher(raw: dict[str, Any]) -> RobotLauncherSettings:
+    raw = _require_object(raw, section="robot_launcher")
+    setup_paths = raw.get("setup_bash_paths")
+    if setup_paths is None:
+        setup_paths = ["/opt/ros/humble/setup.bash", "~/ros_ws/install/setup.bash"]
+    return RobotLauncherSettings(
+        enabled=bool(raw.get("enabled", False)),
+        ros_ws_path=str(raw.get("ros_ws_path", "~/ros_ws")),
+        setup_bash_paths=[str(item) for item in setup_paths],
+        telebot_os_cmd=str(raw.get("telebot_os_cmd", "ros2 run telebot_os telebotOS")),
+        stand_cmd=str(raw.get("stand_cmd", "ros2 run telebot_os service_call stand 1")),
+        sim_launch_cmd=str(raw.get("sim_launch_cmd", "ros2 launch robot_bringup sim.launch.py")),
+        startup_timeout_sec=float(raw.get("startup_timeout_sec", 15.0)),
+        telebot_os_ready_delay_sec=float(raw.get("telebot_os_ready_delay_sec", 3.0)),
+        service_wait_timeout_sec=float(raw.get("service_wait_timeout_sec", 10.0)),
     )
 
 

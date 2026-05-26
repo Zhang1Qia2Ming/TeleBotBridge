@@ -14,7 +14,10 @@ from ..errors import send_ws_error
 from ..schemas.control import (
     CommandAck,
     PublishCommandRequest,
+    RobotAck,
     SetWalkVelocityRequest,
+    StartRobotRequest,
+    StopRobotRequest,
     SubscribeStateRequest,
     SwitchPolicyRequest,
     WalkAck,
@@ -88,6 +91,34 @@ async def robot_ws(websocket: WebSocket) -> None:
                     )
                     ack = container.command_service.safe_set_walk_velocity(command)
                     await websocket.send_json(WalkAck.model_validate(ack).to_payload())
+                    continue
+
+                if msg_type == "start_robot":
+                    parsed = StartRobotRequest.model_validate(message)
+                    command = container.command_adapter.parse_start_robot(
+                        parsed.model_dump(exclude_none=True)
+                    )
+                    ack = await container.command_service.safe_start_robot(command)
+                    await websocket.send_json(
+                        RobotAck.model_validate(ack).model_dump(
+                            exclude_none=False,
+                            exclude={"error"} if ack.get("error") is None else None,
+                        )
+                    )
+                    continue
+
+                if msg_type == "stop_robot":
+                    parsed = StopRobotRequest.model_validate(message)
+                    command = container.command_adapter.parse_stop_robot(
+                        parsed.model_dump(exclude_none=True)
+                    )
+                    ack = await container.command_service.safe_stop_robot(command)
+                    await websocket.send_json(
+                        RobotAck.model_validate(ack).model_dump(
+                            exclude_none=False,
+                            exclude={"error"} if ack.get("error") is None else None,
+                        )
+                    )
                     continue
 
                 raise ValidationError(f"Unknown message type: {msg_type}")

@@ -32,6 +32,19 @@ control:
 native:
   enabled: true
 
+robot_launcher:
+  enabled: true
+  ros_ws_path: "/home/teleai/ros_ws"
+  setup_bash_paths:
+    - "/opt/ros/humble/setup.bash"
+    - "/home/teleai/ros_ws/install/setup.bash"
+  telebot_os_cmd: "ros2 run telebot_os telebotOS"
+  stand_cmd: "ros2 run telebot_os service_call stand 1"
+  sim_launch_cmd: "ros2 launch robot_bringup sim.launch.py"
+  startup_timeout_sec: 15.0
+  telebot_os_ready_delay_sec: 3.0
+  service_wait_timeout_sec: 10.0
+
 motors:
   - name: left_hip_pitch_joint
     index: 0

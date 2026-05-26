@@ -6,6 +6,7 @@ from .models import (
     MotorCommandShadow,
     PolicySwitchCommand,
     PublishCommand,
+    RobotStartCommand,
     Subscription,
     WalkVelocityCommand,
 )
@@ -21,6 +22,7 @@ __all__ = [
     "MotorCommandShadow",
     "PolicySwitchCommand",
     "PublishCommand",
+    "RobotStartCommand",
     "RosBridge",
     "StateAdapter",
     "StateStore",

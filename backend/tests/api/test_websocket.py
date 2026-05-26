@@ -740,3 +740,71 @@ def test_readyz_reports_not_ready_when_dependencies_fail(app_config) -> None:
             "native_connected": True,
         },
     }
+
+
+@pytest.mark.skipif(TestClient is None, reason="fastapi is not installed")
+def test_websocket_start_robot_when_launcher_disabled(app_config) -> None:
+    from telelink_bridge.bootstrap import create_app
+
+    bridge = FakeRosBridge()
+    app = create_app(config=app_config, ros_bridge=bridge, manage_ros_bridge=False)
+    client = TestClient(app)
+
+    with client.websocket_connect("/ws/robot") as websocket:
+        websocket.receive_json()
+        websocket.send_json(
+            {
+                "type": "start_robot",
+                "request_id": "robot-001",
+                "robot_name": "M1",
+            }
+        )
+        ack = websocket.receive_json()
+        assert ack["type"] == "robot_ack"
+        assert ack["request_id"] == "robot-001"
+        assert ack["status"] == "error"
+        assert ack["robot_name"] == "M1"
+        assert "launcher_not_configured" in ack["error"]["code"]
+
+
+@pytest.mark.skipif(TestClient is None, reason="fastapi is not installed")
+def test_websocket_start_robot_succeeds_when_launcher_enabled(app_config, monkeypatch) -> None:
+    from unittest.mock import MagicMock, patch
+    from telelink_bridge.bootstrap import create_app
+
+    app_config.robot_launcher.enabled = True
+    app_config.robot_launcher.telebot_os_ready_delay_sec = 0.01
+
+    bridge = FakeRosBridge()
+    app = create_app(config=app_config, ros_bridge=bridge, manage_ros_bridge=False)
+
+    fake_status = {
+        "enabled": True,
+        "step1_running": True,
+        "step1_pid": 12345,
+        "step2_ok": True,
+        "step3_running": True,
+        "step3_pid": 12346,
+        "error": None,
+    }
+
+    with patch("telelink_bridge.robot_launcher.m1_launcher.subprocess.Popen") as mock_popen, \
+         patch("telelink_bridge.robot_launcher.m1_launcher.subprocess.run") as mock_run:
+        mock_popen.return_value = MagicMock(pid=12345, poll=lambda: None, stdout=MagicMock())
+        mock_run.return_value = MagicMock(returncode=0, stderr="")
+
+        client = TestClient(app)
+        with client.websocket_connect("/ws/robot") as websocket:
+            websocket.receive_json()
+            websocket.send_json(
+                {
+                    "type": "start_robot",
+                    "request_id": "robot-002",
+                    "robot_name": "M1",
+                }
+            )
+            ack = websocket.receive_json()
+            assert ack["type"] == "robot_ack"
+            assert ack["request_id"] == "robot-002"
+            assert ack["status"] == "accepted"
+            assert ack["robot_name"] == "M1"

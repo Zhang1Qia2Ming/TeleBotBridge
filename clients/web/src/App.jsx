@@ -216,6 +216,8 @@ function App() {
   const [sendResult, setSendResult] = useState(null);
   const [pendingRawRequestId, setPendingRawRequestId] = useState(null);
   const [policyCmd, setPolicyCmd] = useState({ name: 'walk', context: '' });
+  const [robotCmd, setRobotCmd] = useState({ name: 'M1' });
+  const [robotResult, setRobotResult] = useState(null);
   const [walkCmd, setWalkCmd] = useState({ vx: '0', vy: '0', vz: '0' });
   const [healthStatus, setHealthStatus] = useState('loading');
   const [healthError, setHealthError] = useState('');
@@ -392,6 +394,17 @@ function App() {
       return;
     }
 
+    if (lastSocketEvent.type === 'robot_ack') {
+      setRobotResult({
+        requestId: lastSocketEvent.request_id,
+        status: lastSocketEvent.status,
+        robotName: lastSocketEvent.robot_name,
+        error: lastSocketEvent.error || null
+      });
+      clearLastSocketEvent();
+      return;
+    }
+
     if (lastSocketEvent.type === 'error') {
       if (sendState === 'sending') {
         setSendState('error');
@@ -553,6 +566,30 @@ function App() {
       request_id: createRequestId('pol'),
       policy_name: policyCmd.name,
       policy_context: policyCmd.context
+    });
+  };
+
+  const handleRobotStartSubmit = (e) => {
+    e.preventDefault();
+    if (!robotCmd.name) {
+      return;
+    }
+    sendCommand({
+      type: 'start_robot',
+      request_id: createRequestId('robot'),
+      robot_name: robotCmd.name
+    });
+  };
+
+  const handleRobotStopSubmit = (e) => {
+    e.preventDefault();
+    if (!robotCmd.name) {
+      return;
+    }
+    sendCommand({
+      type: 'stop_robot',
+      request_id: createRequestId('robot'),
+      robot_name: robotCmd.name
     });
   };
 
@@ -824,6 +861,57 @@ function App() {
                     )}
                   </div>
                 </div>
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <h3 className="card-title">启动机器人</h3>
+            <form className="control-form" onSubmit={handleRobotStartSubmit}>
+              <div className="form-row">
+                <div className="form-group" style={{ flex: 1 }}>
+                  <label>机器人名称</label>
+                  <select
+                    value={robotCmd.name}
+                    onChange={(event) => setRobotCmd({ ...robotCmd, name: event.target.value })}
+                    required
+                  >
+                    <option value="M1">M1 机器人</option>
+                  </select>
+                </div>
+              </div>
+              <div className="form-row" style={{ gap: '8px' }}>
+                <button type="submit" className="btn-primary" disabled={status !== 'connected'}>
+                  启动
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ backgroundColor: '#dc2626' }}
+                  disabled={status !== 'connected'}
+                  onClick={handleRobotStopSubmit}
+                >
+                  关闭
+                </button>
+              </div>
+            </form>
+            {robotResult && (
+              <div className="result-block" style={{ marginTop: '12px' }}>
+                <div className="result-row">
+                  <span className="result-label">操作结果</span>
+                  <span className={`result-badge result-badge-${robotResult.status}`}>
+                    {robotResult.status === 'accepted' ? '已启动' : robotResult.status === 'stopped' ? '已关闭' : '失败'}
+                  </span>
+                </div>
+                {robotResult.requestId && (
+                  <div className="result-detail">请求 ID：<code>{robotResult.requestId}</code></div>
+                )}
+                {robotResult.error?.message && (
+                  <div className="result-detail error-text">
+                    {robotResult.error.code ? `${robotResult.error.code}: ` : ''}
+                    {robotResult.error.message}
+                  </div>
+                )}
               </div>
             )}
           </div>

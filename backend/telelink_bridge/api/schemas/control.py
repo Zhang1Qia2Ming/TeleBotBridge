@@ -78,6 +78,38 @@ class WalkVelocityVector(SchemaBase):
     vz: float
 
 
+class StartRobotRequest(SchemaBase):
+    type: str = "start_robot"
+    request_id: str
+    robot_name: str
+
+    @field_validator("request_id", mode="before")
+    @classmethod
+    def validate_request_id(cls, value: Any) -> str:
+        return _require_non_empty(value, "request_id")
+
+    @field_validator("robot_name", mode="before")
+    @classmethod
+    def validate_robot_name(cls, value: Any) -> str:
+        return _require_non_empty(value, "robot_name")
+
+
+class StopRobotRequest(SchemaBase):
+    type: str = "stop_robot"
+    request_id: str
+    robot_name: str
+
+    @field_validator("request_id", mode="before")
+    @classmethod
+    def validate_request_id(cls, value: Any) -> str:
+        return _require_non_empty(value, "request_id")
+
+    @field_validator("robot_name", mode="before")
+    @classmethod
+    def validate_robot_name(cls, value: Any) -> str:
+        return _require_non_empty(value, "robot_name")
+
+
 class SetWalkVelocityRequest(SchemaBase):
     type: str = "set_walk_velocity"
     request_id: str
@@ -144,4 +176,12 @@ class WalkAck(SchemaBase):
     current_policy: str | None = None
     walk_velocity: dict[str, float] | None = None
     timeout_sec: float | None = None
+    error: ErrorInfo | None = None
+
+
+class RobotAck(SchemaBase):
+    type: str = "robot_ack"
+    request_id: str
+    status: str
+    robot_name: str | None = None
     error: ErrorInfo | None = None

@@ -17,6 +17,7 @@ from ..control import (
 )
 from ..native_bridge import NativeProcessManager
 from ..observe import ObserveService
+from ..robot_launcher import M1RobotLauncher
 from ..shared.config import load_config
 from ..shared.types import AppConfig
 
@@ -37,6 +38,7 @@ class AppContainer:
     nav_command_service: Any = None
     path_service: Any = None
     native_process_manager: NativeProcessManager | None = None
+    robot_launcher: M1RobotLauncher | None = None
 
     def attach_legacy_state(self, app: FastAPI) -> None:
         app.state.container = self
@@ -75,17 +77,22 @@ def build_container(
     store = StateStore(command_adapter.build_initial_shadow())
     bridge = ros_bridge or RosBridge(app_config, state_adapter, store)
     query_service = ControlQueryService(app_config, command_adapter, bridge)
-    command_service = CommandService(command_adapter, store, bridge, query_service)
+
+    native_mgr: NativeProcessManager | None = None
+    if app_config.native.enabled:
+        native_mgr = NativeProcessManager(app_config)
+
+    robot_launcher: M1RobotLauncher | None = None
+    if app_config.robot_launcher.enabled:
+        robot_launcher = M1RobotLauncher(app_config.robot_launcher)
+
+    command_service = CommandService(command_adapter, store, bridge, query_service, robot_launcher=robot_launcher)
     observe = observe_service or ObserveService(app_config)
     camera = camera_service or CameraStreamService(app_config)
     map_svc = map_service or MapService(app_config)
     tf_svc = tf_service or TFService(app_config)
     nav_cmd_svc = nav_command_service or NavigationCommandService(app_config)
     path_svc = path_service or NavigationPathService(app_config)
-
-    native_mgr: NativeProcessManager | None = None
-    if app_config.native.enabled:
-        native_mgr = NativeProcessManager(app_config)
 
     return AppContainer(
         config=app_config,
@@ -102,6 +109,7 @@ def build_container(
         control_query_service=query_service,
         command_service=command_service,
         native_process_manager=native_mgr,
+        robot_launcher=robot_launcher,
     )
 
 
@@ -129,6 +137,8 @@ def get_container(app: FastAPI) -> AppContainer:
         container.path_service = state.path_service
     if getattr(state, "native_process_manager", container.native_process_manager) is not container.native_process_manager:
         container.native_process_manager = state.native_process_manager
+    if getattr(state, "robot_launcher", container.robot_launcher) is not container.robot_launcher:
+        container.robot_launcher = state.robot_launcher
 
     if changed:
         container.control_query_service = ControlQueryService(
@@ -139,6 +149,7 @@ def get_container(app: FastAPI) -> AppContainer:
             container.store,
             container.ros_bridge,
             container.control_query_service,
+            robot_launcher=container.robot_launcher,
         )
         state.control_query_service = container.control_query_service
         state.command_service = container.command_service

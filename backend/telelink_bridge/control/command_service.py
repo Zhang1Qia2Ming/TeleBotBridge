@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
 from ..shared.exceptions import BridgeError
 from .command_adapter import CommandAdapter
 from .control_query_service import ControlQueryService
-from .models import PolicySwitchCommand, PublishCommand, WalkVelocityCommand
+from .models import PolicySwitchCommand, PublishCommand, RobotStartCommand, WalkVelocityCommand
 from .ros_bridge import RosBridge
 from .state_store import StateStore
 
@@ -20,11 +21,13 @@ class CommandService:
         store: StateStore,
         ros_bridge: RosBridge,
         query_service: ControlQueryService,
+        robot_launcher: Any = None,
     ) -> None:
         self._command_adapter = command_adapter
         self._store = store
         self._ros_bridge = ros_bridge
         self._query_service = query_service
+        self._robot_launcher = robot_launcher
 
     def validate_command(self, command: PublishCommand) -> dict[str, object]:
         current_shadow = self._store.get_command_shadow()
@@ -148,4 +151,75 @@ class CommandService:
                 "status": "error",
                 "mode": command.mode,
                 "error": {"code": "walk_velocity_failed", "message": str(exc)},
+            }
+
+    async def start_robot(self, command: RobotStartCommand) -> dict[str, object]:
+        if self._robot_launcher is None:
+            raise BridgeError("Robot launcher is not configured", code="launcher_not_configured")
+
+        status = await asyncio.to_thread(self._robot_launcher.start)
+        if status.get("error"):
+            raise BridgeError(status["error"], code="launcher_failed")
+
+        return {
+            "type": "robot_ack",
+            "request_id": command.request_id,
+            "status": "accepted",
+            "robot_name": command.robot_name,
+        }
+
+    async def stop_robot(self, command: RobotStartCommand) -> dict[str, object]:
+        if self._robot_launcher is None:
+            raise BridgeError("Robot launcher is not configured", code="launcher_not_configured")
+
+        await asyncio.to_thread(self._robot_launcher.stop)
+        status = self._robot_launcher.get_status()
+
+        return {
+            "type": "robot_ack",
+            "request_id": command.request_id,
+            "status": "stopped",
+            "robot_name": command.robot_name,
+        }
+
+    async def safe_start_robot(self, command: RobotStartCommand) -> dict[str, object]:
+        try:
+            return await self.start_robot(command)
+        except BridgeError as exc:
+            return {
+                "type": "robot_ack",
+                "request_id": command.request_id,
+                "status": "error",
+                "robot_name": command.robot_name,
+                "error": {"code": exc.code, "message": str(exc)},
+            }
+        except Exception as exc:
+            LOGGER.exception("Failed to start robot")
+            return {
+                "type": "robot_ack",
+                "request_id": command.request_id,
+                "status": "error",
+                "robot_name": command.robot_name,
+                "error": {"code": "start_robot_failed", "message": str(exc)},
+            }
+
+    async def safe_stop_robot(self, command: RobotStartCommand) -> dict[str, object]:
+        try:
+            return await self.stop_robot(command)
+        except BridgeError as exc:
+            return {
+                "type": "robot_ack",
+                "request_id": command.request_id,
+                "status": "error",
+                "robot_name": command.robot_name,
+                "error": {"code": exc.code, "message": str(exc)},
+            }
+        except Exception as exc:
+            LOGGER.exception("Failed to stop robot")
+            return {
+                "type": "robot_ack",
+                "request_id": command.request_id,
+                "status": "error",
+                "robot_name": command.robot_name,
+                "error": {"code": "stop_robot_failed", "message": str(exc)},
             }

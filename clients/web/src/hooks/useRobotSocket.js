@@ -36,7 +36,7 @@ export function useRobotSocket(url) {
             return;
           }
 
-          if (data.type === 'cmd_ack' || data.type === 'policy_ack' || data.type === 'walk_ack' || data.type === 'error') {
+          if (data.type === 'cmd_ack' || data.type === 'policy_ack' || data.type === 'walk_ack' || data.type === 'robot_ack' || data.type === 'error') {
             setLastSocketEvent(data);
           }
         } catch (err) {

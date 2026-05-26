@@ -22,6 +22,7 @@ def build_lifespan(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         native_mgr = container.native_process_manager
+        robot_launcher = container.robot_launcher
 
         # Start native C++ process first (if enabled)
         # It must be ready before ROS bridge starts because in later phases
@@ -67,6 +68,8 @@ def build_lifespan(
                 container.observe_service.stop()
             if manage_ros_bridge:
                 container.ros_bridge.stop()
+            if robot_launcher is not None:
+                robot_launcher.stop()
             if native_mgr is not None:
                 native_mgr.stop()
 

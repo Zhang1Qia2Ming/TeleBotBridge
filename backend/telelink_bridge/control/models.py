@@ -49,3 +49,9 @@ class WalkVelocityCommand:
     vx: float
     vy: float
     vz: float
+
+
+@dataclass
+class RobotStartCommand:
+    request_id: str
+    robot_name: str

@@ -10,6 +10,7 @@ from .models import (
     MotorCommandShadow,
     PublishCommand,
     PolicySwitchCommand,
+    RobotStartCommand,
     Subscription,
     WalkVelocityCommand,
 )
@@ -27,6 +28,7 @@ class CommandAdapter:
         self._allowed_policies = set(config.control.allowed_policies)
         self._walk_policies = set(config.control.walk_policies)
         self._policy_aliases = dict(config.control.policy_aliases)
+        self._allowed_robots = {"M1"}
 
     def build_initial_shadow(self) -> CommandShadow:
         return CommandShadow(
@@ -157,6 +159,27 @@ class CommandAdapter:
 
     def is_walk_policy(self, policy_name: str | None) -> bool:
         return bool(policy_name) and policy_name in self._walk_policies
+
+    def parse_start_robot(self, payload: dict[str, Any]) -> RobotStartCommand:
+        request_id = str(payload.get("request_id", "")).strip()
+        if not request_id:
+            raise ValidationError("request_id is required")
+
+        robot_name = str(payload.get("robot_name", "")).strip()
+        if not robot_name:
+            raise ValidationError("robot_name is required")
+
+        if robot_name not in self._allowed_robots:
+            allowed = ", ".join(sorted(self._allowed_robots))
+            raise ValidationError(f"robot_name must be one of: {allowed}")
+
+        return RobotStartCommand(
+            request_id=request_id,
+            robot_name=robot_name,
+        )
+
+    def parse_stop_robot(self, payload: dict[str, Any]) -> RobotStartCommand:
+        return self.parse_start_robot(payload)
 
     def parse_publish_command(self, payload: dict[str, Any]) -> PublishCommand:
         mode = payload.get("mode")

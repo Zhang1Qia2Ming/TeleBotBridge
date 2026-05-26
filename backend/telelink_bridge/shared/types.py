@@ -84,11 +84,12 @@ class ObserveSettings:
 
 @dataclass
 class CameraSettings:
-    color_topic: str = "/camera_front/image/raw"
+    # color_topic: str = "/camera_front/image/raw"
+    color_topic: str = "/M2/head_camera/image_raw"
     fisheye0_topic: str = "/t265_front/image0/raw"
     fisheye1_topic: str = "/t265_front/image1/raw1"
     jpeg_quality: int = 75
-    max_fps: float = 20.0
+    max_fps: float = 10.0
     node_name: str = "telelink_camera"
 
 
@@ -147,6 +148,19 @@ class NativeSettings:
 
 
 @dataclass
+class RobotLauncherSettings:
+    enabled: bool = False
+    ros_ws_path: str = "~/ros_ws"
+    setup_bash_paths: list[str] = field(default_factory=lambda: ["/opt/ros/humble/setup.bash", "~/ros_ws/install/setup.bash"])
+    telebot_os_cmd: str = "ros2 run telebot_os telebotOS"
+    stand_cmd: str = "ros2 run telebot_os service_call stand 1"
+    sim_launch_cmd: str = "ros2 launch robot_bringup sim.launch.py"
+    startup_timeout_sec: float = 15.0
+    telebot_os_ready_delay_sec: float = 3.0
+    service_wait_timeout_sec: float = 10.0
+
+
+@dataclass
 class AppConfig:
     profile: str = "default"
     available_profiles: list[str] = field(default_factory=lambda: ["default"])
@@ -157,6 +171,7 @@ class AppConfig:
     camera: CameraSettings = field(default_factory=CameraSettings)
     map: MapSettings = field(default_factory=MapSettings)
     native: NativeSettings = field(default_factory=NativeSettings)
+    robot_launcher: RobotLauncherSettings = field(default_factory=RobotLauncherSettings)
     motors: list[MotorMapping] = field(default_factory=list)
     imus: list[ImuMapping] = field(default_factory=list)
     positions: list[ScalarChannelMapping] = field(default_factory=list)
